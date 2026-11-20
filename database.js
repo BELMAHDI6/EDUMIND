@@ -966,6 +966,24 @@ function initDatabase() {
     console.warn('Caisse backfill check:', err.message);
   }
 
+  // Default WhatsApp Message Templates
+  try {
+    const waTplExists = DB.queryOne("SELECT value FROM settings WHERE key = 'whatsapp_tpl_payment'");
+    if (!waTplExists) {
+      db.exec(`
+        INSERT OR IGNORE INTO settings (key, value) VALUES
+        ('whatsapp_tpl_payment', 'السلام عليكم و رحمة الله، ولي أمر التلميذ(ة) {nom_eleve}. نحيطكم علماً بتسجيل دفعة جديدة بنجاح في مؤسسة {etablissement}.\nالمبلغ المدفوع: {montant} دج ({groupe})\nرقم الوصل: {recu_no}\nالمتبقي كدين: {reste} دج\nشكراً لثقتكم بنا.'),
+        ('whatsapp_tpl_absence', 'السلام عليكم و رحمة الله، ولي أمر التلميذ(ة) {nom_eleve}. نود إعلامكم بتسجيل غياب ابنكم/ابنتكم اليوم بتاريخ {date} عن حصة {groupe} ({matiere}) المقررة على الساعة {heure}. يرجى تبرير الغياب لدى الإدارة. إدارة {etablissement}.'),
+        ('whatsapp_tpl_late', 'السلام عليكم و رحمة الله، ولي أمر التلميذ(ة) {nom_eleve}. نود إعلامكم بتسجيل تأخر ابنكم/ابنتكم اليوم بتاريخ {date} على الساعة {heure} عن حصة {groupe}. يرجى الحرص على الالتزام بالتوقيت. إدارة {etablissement}.'),
+        ('whatsapp_tpl_entrance', 'السلام عليكم، نود إعلامكم بأن ابنكم/ابنتكم {nom_eleve} قد وصل ودخل إلى المؤسسة اليوم بتاريخ {date} على الساعة {heure}. نتمنى له يوماً دراسياً موفقاً. إدارة {etablissement}.'),
+        ('whatsapp_tpl_reminder', 'السلام عليكم و رحمة الله، ولي أمر التلميذ(ة) {nom_eleve}. نذكركم بلطف بتسوية الاشتراك الشهري الخاص بفوج {groupe} ({matiere}). المبلغ المتبقي: {reste} دج. شكراً لتفهمكم وتعاونكم. إدارة {etablissement}.');
+      `);
+      console.log('✅ [WhatsApp] Modèles de messages par défaut configurés.');
+    }
+  } catch (waErr) {
+    console.warn('WhatsApp templates seeding:', waErr.message);
+  }
+
   console.log('✅ EDUMIND Database tables and initial seed data verified successfully!');
 }
 

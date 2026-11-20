@@ -318,6 +318,10 @@
         <span class="nav-icon icon-parents" style="color: #8b5cf6;"><i class="fa-solid fa-people-roof"></i></span>
         <span data-i18n="nav_parents">Parents d'élèves</span>
       </li>
+      <li class="nav-item" data-view="communication">
+        <span class="nav-icon" style="color: #25d366;"><i class="fa-brands fa-whatsapp"></i></span>
+        <span data-i18n="nav_communication">مراسلة الأولياء</span>
+      </li>
       <li class="nav-item" data-view="inscriptions">
         <span class="nav-icon icon-inscriptions"><i class="fa-solid fa-clipboard-check"></i></span>
         <span data-i18n="nav_inscriptions">Inscriptions</span>
@@ -1009,6 +1013,177 @@
       </div>
     </section>
 
+    <!-- ==================== COMMUNICATION & WHATSAPP HUB ==================== -->
+    <section class="view-container" id="view-communication">
+      <!-- Header -->
+      <div class="schoolaris-header">
+        <div>
+          <h2 class="schoolaris-title" style="display: flex; align-items: center; gap: 10px;">
+            <i class="fa-brands fa-whatsapp" style="color: #25d366; font-size: 28px;"></i>
+            <span data-i18n="title_communication">مركز التواصل ومراسلة الأولياء</span>
+          </h2>
+          <p style="font-size: 13.5px; color: var(--text-muted); margin-top: 4px;" data-i18n="subtitle_communication">
+            إرسال وصولات الدفع، إشعارات الغياب والتأخر، وتذكيرات الاشتراكات الشهرية بنقرة واحدة عبر واتساب.
+          </p>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <button type="button" class="btn-secondary" onclick="app.loadCommunicationView(true)" title="تحديث البيانات">
+            <i class="fa-solid fa-rotate"></i>
+            <span data-i18n="btn_refresh">تحديث</span>
+          </button>
+          <button type="button" class="btn-secondary" onclick="app.openWhatsAppTemplatesModal()" style="border-color: #25d366; color: #25d366;">
+            <i class="fa-solid fa-sliders"></i>
+            <span data-i18n="btn_whatsapp_templates">تعديل قوالب الرسائل</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <div class="planning-kpi-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px;">
+        <div class="kpi-card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px 20px; display: flex; align-items: center; gap: 16px;">
+          <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(37, 211, 102, 0.15); color: #25d366; display: flex; align-items: center; justify-content: center; font-size: 22px;">
+            <i class="fa-solid fa-address-book"></i>
+          </div>
+          <div>
+            <span style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;" data-i18n="kpi_parents_phone">أولياء بأرقام هواتف</span>
+            <h3 id="commKpiTotalParents" style="font-size: 24px; font-weight: 800; color: #25d366; margin: 2px 0 0 0;">0</h3>
+          </div>
+        </div>
+
+        <div class="kpi-card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px 20px; display: flex; align-items: center; gap: 16px; cursor: pointer;" onclick="app.setCommFilterType('absents_today')">
+          <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(239, 68, 68, 0.15); color: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 22px;">
+            <i class="fa-solid fa-user-xmark"></i>
+          </div>
+          <div>
+            <span style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;" data-i18n="kpi_absents_today">غيابات اليوم (غير مبررة)</span>
+            <h3 id="commKpiAbsentsToday" style="font-size: 24px; font-weight: 800; color: #ef4444; margin: 2px 0 0 0;">0</h3>
+          </div>
+        </div>
+
+        <div class="kpi-card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px 20px; display: flex; align-items: center; gap: 16px; cursor: pointer;" onclick="app.setCommFilterType('unpaid')">
+          <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(245, 158, 11, 0.15); color: #f59e0b; display: flex; align-items: center; justify-content: center; font-size: 22px;">
+            <i class="fa-solid fa-file-invoice-dollar"></i>
+          </div>
+          <div>
+            <span style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;" data-i18n="kpi_unpaid_students">تلاميذ باشتراكات متأخرة</span>
+            <h3 id="commKpiUnpaidStudents" style="font-size: 24px; font-weight: 800; color: #f59e0b; margin: 2px 0 0 0;">0</h3>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Layout: Composer & Recipients -->
+      <div class="comm-layout-grid">
+        <!-- 1. LEFT: Message Composer & Live Preview -->
+        <div class="comm-composer-card">
+          <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-pen-to-square" style="color: #25d366;"></i>
+            <span data-i18n="comm_composer_title">تخصيص الرسالة والإشعار</span>
+          </h3>
+
+          <!-- Action Type Selector -->
+          <div class="form-group" style="margin-bottom: 14px;">
+            <label class="form-label" style="font-weight: 600;" data-i18n="comm_msg_type_label">نوع الرسالة / الإشعار</label>
+            <select id="commMsgTypeSelect" class="form-control" onchange="app.onCommMsgTypeChange()" style="font-weight: 600;">
+              <option value="reminder">⏰ تذكير بالاشتراك الشهري والدين</option>
+              <option value="absence">🔴 إشعار بغياب التلميذ عن الحصة</option>
+              <option value="late">🟡 إشعار بتأخر التلميذ عن الحصة</option>
+              <option value="entrance">🟢 إشعار بدخول المؤسسة (Pointage)</option>
+              <option value="payment">🧾 وصل دفع إلكتروني رسمي</option>
+              <option value="custom">📢 رسالة مخصصة / إعلان عام</option>
+            </select>
+          </div>
+
+          <!-- Target Filter -->
+          <div class="form-row" style="margin-bottom: 14px;">
+            <div class="form-group" style="flex: 1;">
+              <label class="form-label" style="font-weight: 600;" data-i18n="comm_group_filter">الفوج المستهدف</label>
+              <select id="commGroupFilter" class="form-control" onchange="app.filterCommRecipients()">
+                <option value="all">-- جميع الأفواج --</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label class="form-label" style="font-weight: 600;" data-i18n="comm_category_filter">فئة التلاميذ</label>
+              <select id="commCategoryFilter" class="form-control" onchange="app.filterCommRecipients()">
+                <option value="all">جميع التلاميذ المسجلين</option>
+                <option value="absents_today">الغائبين اليوم فقط</option>
+                <option value="unpaid">أصحاب الاشتراكات غير المسددة</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Template Tags Quick-Insert Pills -->
+          <label class="form-label" style="font-size: 12px; margin-bottom: 4px; color: var(--text-muted);" data-i18n="comm_tags_hint">
+            انقر لإدراج متغير تلقائي في نص الرسالة:
+          </label>
+          <div class="comm-tag-container">
+            <span class="comm-tag-pill" onclick="app.insertCommTag('{nom_eleve}')">+ اسم التلميذ</span>
+            <span class="comm-tag-pill" onclick="app.insertCommTag('{nom_parent}')">+ اسم الولي</span>
+            <span class="comm-tag-pill" onclick="app.insertCommTag('{groupe}')">+ الفوج</span>
+            <span class="comm-tag-pill" onclick="app.insertCommTag('{matiere}')">+ المادة</span>
+            <span class="comm-tag-pill" onclick="app.insertCommTag('{reste}')">+ المتبقي (دج)</span>
+            <span class="comm-tag-pill" onclick="app.insertCommTag('{montant}')">+ المبلغ المدفوع</span>
+            <span class="comm-tag-pill" onclick="app.insertCommTag('{recu_no}')">+ رقم الوصل</span>
+            <span class="comm-tag-pill" onclick="app.insertCommTag('{date}')">+ التاريخ</span>
+            <span class="comm-tag-pill" onclick="app.insertCommTag('{heure}')">+ التوقيت</span>
+            <span class="comm-tag-pill" onclick="app.insertCommTag('{etablissement}')">+ المؤسسة</span>
+          </div>
+
+          <!-- Message Text Editor -->
+          <div class="form-group" style="margin-bottom: 14px;">
+            <textarea id="commMessageText" class="form-control" rows="5" oninput="app.updateCommPreview()" style="font-size: 13.5px; line-height: 1.5; font-family: inherit; resize: vertical;"></textarea>
+          </div>
+
+          <!-- Live WhatsApp Chat Bubble Preview -->
+          <div class="comm-preview-container">
+            <div class="comm-preview-header">
+              <i class="fa-brands fa-whatsapp" style="color: #25d366; font-size: 15px;"></i>
+              <span data-i18n="comm_preview_title">معاينة الرسالة كما ستصل للولي عبر WhatsApp</span>
+            </div>
+            <div class="comm-preview-bubble" id="commPreviewBubble">
+              <!-- Live preview text -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. RIGHT: Target Recipients List & Fast Sending Queue -->
+        <div class="schoolaris-card" style="padding: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+            <div>
+              <h3 style="font-size: 16px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
+                <i class="fa-solid fa-users-viewfinder" style="color: #38bdf8;"></i>
+                <span data-i18n="comm_recipients_title">قائمة الأولياء المستهدفين</span>
+                <span id="commRecipientsCountBadge" class="badge-pill badge-blue" style="font-size: 11px;">0</span>
+              </h3>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <input type="text" id="commSearchRecipient" class="schoolaris-input" placeholder="بحث باسم التلميذ أو رقم الهاتف..." oninput="app.filterCommRecipientsTable()" style="max-width: 260px; font-size: 12.5px;">
+              <button type="button" class="btn-whatsapp" id="btnCommBatchSend" onclick="app.startBatchWhatsAppQueue()" style="font-size: 12px; padding: 7px 14px;">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span data-i18n="btn_comm_batch_send">إرسال متتابع بالواتساب</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive" style="max-height: 520px; overflow-y: auto;">
+            <table class="schoolaris-table">
+              <thead>
+                <tr>
+                  <th style="width: 35px; text-align: center;">#</th>
+                  <th data-i18n="th_eleve">التلميذ / القيد</th>
+                  <th data-i18n="th_groupe">الفوج والمادة</th>
+                  <th data-i18n="th_parent_phone">هاتف الولي</th>
+                  <th data-i18n="th_comm_status">المعطيات</th>
+                  <th style="width: 140px; text-align: center;" data-i18n="th_action">إرسال WhatsApp</th>
+                </tr>
+              </thead>
+              <tbody id="commRecipientsTableBody">
+                <!-- Dynamically populated rows -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- ==================== 3. POINTAGE & GESTION DES PRÉSENCES ==================== -->
     <section class="view-container" id="view-pointage">
@@ -4209,8 +4384,12 @@
         </div>
       </div>
 
-      <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px;">
+      <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; flex-wrap: wrap;">
         <button type="button" class="btn-secondary" onclick="app.closeModals()">Fermer</button>
+        <button type="button" class="btn-whatsapp" id="btnReceiptWhatsApp" onclick="app.sendCurrentReceiptViaWhatsApp()" style="background: #25d366; color: white; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 8px; font-weight: 700; border: none; cursor: pointer;">
+          <i class="fa-brands fa-whatsapp" style="font-size: 16px;"></i>
+          <span data-i18n="btn_whatsapp_receipt">إرسال للولي عبر WhatsApp</span>
+        </button>
         <button type="button" class="btn-primary" onclick="window.print()">
           <i class="fa-solid fa-print"></i>
           <span>Imprimer le Reçu</span>
@@ -5893,6 +6072,57 @@
         </div>
       </div>
 
+    </div>
+  </div>
+
+  <!-- Modal: Modèles de Messages WhatsApp -->
+  <div class="modal-overlay" id="modalWhatsAppTemplates">
+    <div class="modal-content" style="max-width: 680px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(37, 211, 102, 0.15); color: #25d366; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+            <i class="fa-brands fa-whatsapp"></i>
+          </div>
+          <div>
+            <h3 class="modal-title" data-i18n="modal_wa_tpl_title">تخصيص قوالب رسائل الواتساب</h3>
+            <p style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;" data-i18n="modal_wa_tpl_sub">
+              قم بصياغة نصوص الرسائل التلقائية باللغة العربية أو الفرنسية حسب رغبة مؤسستك
+            </p>
+          </div>
+        </div>
+        <button class="btn-icon" onclick="app.closeModals()"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div style="padding: 10px 0; max-height: 60vh; overflow-y: auto;">
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label class="form-label" style="font-weight: 700; color: #25d366;">1. قالب تذكير الاشتراك الشهري والدين (Rappel de Dette)</label>
+          <textarea id="tplInputReminder" class="form-control" rows="3" style="font-size: 13px;"></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label class="form-label" style="font-weight: 700; color: #ef4444;">2. قالب إشعار الغياب عن الحصة (Avis d'Absence)</label>
+          <textarea id="tplInputAbsence" class="form-control" rows="3" style="font-size: 13px;"></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label class="form-label" style="font-weight: 700; color: #f59e0b;">3. قالب إشعار التأخر عن الحصة (Avis de Retard)</label>
+          <textarea id="tplInputLate" class="form-control" rows="3" style="font-size: 13px;"></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label class="form-label" style="font-weight: 700; color: #10b981;">4. قالب تسجيل دخول التلميذ (Pointage d'Entrée)</label>
+          <textarea id="tplInputEntrance" class="form-control" rows="3" style="font-size: 13px;"></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label class="form-label" style="font-weight: 700; color: #38bdf8;">5. قالب وصل الدفع الإلكتروني (Reçu de Paiement)</label>
+          <textarea id="tplInputPayment" class="form-control" rows="3" style="font-size: 13px;"></textarea>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+        <button type="button" class="btn-secondary" onclick="app.closeModals()">إلغاء</button>
+        <button type="button" class="btn-primary" onclick="app.saveWhatsAppTemplates()" style="background: linear-gradient(135deg, #10b981, #059669); font-weight: 700;">
+          <i class="fa-solid fa-floppy-disk"></i>
+          <span>حفظ التعديلات</span>
+        </button>
+      </div>
     </div>
   </div>
 

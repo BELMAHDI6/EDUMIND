@@ -21,6 +21,26 @@ const i18n = {
     nav_enseignants: 'Enseignants',
     nav_groupes: 'Groupes',
     nav_settings: 'Paramètres',
+    nav_communication: 'WhatsApp & Parents',
+    title_communication: 'Centre de Communication & WhatsApp',
+    subtitle_communication: "Envoi de reçus de paiement, avis d'absence/retard et rappels d'échéances en 1 clic via WhatsApp.",
+    btn_whatsapp_templates: 'Modèles de messages',
+    kpi_parents_phone: 'Parents avec téléphone',
+    kpi_absents_today: 'Absences du jour',
+    kpi_unpaid_students: 'Élèves avec impayés',
+    comm_composer_title: 'Composer le message WhatsApp',
+    comm_msg_type_label: "Type d'avis / message",
+    comm_group_filter: 'Groupe cible',
+    comm_category_filter: "Catégorie d'élèves",
+    comm_tags_hint: 'Cliquez pour insérer une variable dynamique :',
+    comm_preview_title: "Aperçu du message tel qu'il arrivera sur WhatsApp",
+    comm_recipients_title: 'Liste des parents ciblés',
+    btn_comm_batch_send: 'Envoi séquentiel WhatsApp',
+    th_parent_phone: 'TÉL. PARENT',
+    th_comm_status: 'DONNÉES / ÉTAT',
+    btn_whatsapp_receipt: 'Envoyer au parent via WhatsApp',
+    modal_wa_tpl_title: 'Personnalisation des modèles WhatsApp',
+    modal_wa_tpl_sub: 'Rédigez les messages automatiques en arabe ou français selon votre établissement',
     title_salles: 'Salles de Cours',
     subtitle_salles: "Gestion des espaces pédagogiques, capacités d'accueil, équipements et plannings d'occupation",
     btn_new_room: 'Nouvelle salle',
@@ -478,6 +498,26 @@ const i18n = {
     nav_enseignants: 'الأساتذة والمستحقات',
     nav_groupes: 'الأفواج',
     nav_settings: 'إعدادات المدرسة',
+    nav_communication: 'مراسلة الأولياء',
+    title_communication: 'مركز التواصل ومراسلة الأولياء',
+    subtitle_communication: 'إرسال وصولات الدفع، إشعارات الغياب والتأخر، وتذكيرات الاشتراكات الشهرية بنقرة واحدة عبر واتساب.',
+    btn_whatsapp_templates: 'تعديل قوالب الرسائل',
+    kpi_parents_phone: 'أولياء بأرقام هواتف',
+    kpi_absents_today: 'غيابات اليوم (غير مبررة)',
+    kpi_unpaid_students: 'تلاميذ باشتراكات متأخرة',
+    comm_composer_title: 'تخصيص الرسالة والإشعار',
+    comm_msg_type_label: 'نوع الرسالة / الإشعار',
+    comm_group_filter: 'الفوج المستهدف',
+    comm_category_filter: 'فئة التلاميذ',
+    comm_tags_hint: 'انقر لإدراج متغير تلقائي في نص الرسالة:',
+    comm_preview_title: 'معاينة الرسالة كما ستصل للولي عبر WhatsApp',
+    comm_recipients_title: 'قائمة الأولياء المستهدفين',
+    btn_comm_batch_send: 'إرسال متتابع بالواتساب',
+    th_parent_phone: 'هاتف الولي',
+    th_comm_status: 'المعطيات',
+    btn_whatsapp_receipt: 'إرسال للولي عبر WhatsApp',
+    modal_wa_tpl_title: 'تخصيص قوالب رسائل الواتساب',
+    modal_wa_tpl_sub: 'قم بصياغة نصوص الرسائل التلقائية باللغة العربية أو الفرنسية حسب رغبة مؤسستك',
     title_salles: 'قاعات التدريس',
     subtitle_salles: 'إدارة الفضاءات التعليمية، السعة الاستيعابية، التجهيزات وجداول الإشغال الأسبوعي',
     btn_new_room: 'إضافة قاعة جديدة',
@@ -2164,8 +2204,8 @@ class EdumindApp {
     this._lastViewLoads = this._lastViewLoads || {};
     const now = Date.now();
     const lastLoad = this._lastViewLoads[viewName] || 0;
-    // Always reload pointage and enseignants so live status is accurate; buffer other views for 15s
-    const shouldReload = forceReload || viewName === 'pointage' || viewName === 'enseignants' || (now - lastLoad > 15000);
+    // Always reload pointage, communication and enseignants so live status is accurate; buffer other views for 15s
+    const shouldReload = forceReload || viewName === 'pointage' || viewName === 'enseignants' || viewName === 'communication' || (now - lastLoad > 15000);
 
     if (!shouldReload) {
       return; // Instant view toggle with zero network lag
@@ -2193,6 +2233,7 @@ class EdumindApp {
     else if (viewName === 'salles') this.loadRooms();
     else if (viewName === 'matieres') this.loadSubjects();
     else if (viewName === 'settings') this.loadSettingsInputs();
+    else if (viewName === 'communication') this.loadCommunicationView(forceReload);
     else if (viewName === 'pointage') {
       this.loadAttendanceView();
     }
@@ -8108,6 +8149,19 @@ class EdumindApp {
     document.getElementById('rcptRemaining').textContent = `${Number(p.remaining_amount || 0).toLocaleString()} DA`;
     document.getElementById('rcptTotalPaid').textContent = `${Number(p.paid_amount).toLocaleString()} DA`;
 
+    this._currentReceipt = {
+      receipt_no: p.receipt_no,
+      student_name: `${p.first_name || ''} ${p.last_name || ''}`.trim(),
+      parent_name: p.parent_name || 'ولي أمر التلميذ',
+      parent_phone: p.parent_phone || p.student_phone || p.phone || '',
+      group_name: `${p.group_name || ''} (${p.subject_name || ''})`.trim(),
+      subject_name: p.subject_name || '',
+      amount: `${Number(p.paid_amount || 0).toLocaleString()} DA`,
+      remaining: `${Number(p.remaining_amount || 0).toLocaleString()} DA`,
+      date: pDate.toLocaleDateString(isAr ? 'ar-DZ' : 'fr-FR'),
+      time: pDate.toLocaleTimeString(isAr ? 'ar-DZ' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })
+    };
+
     document.getElementById('modalReceipt').classList.add('active');
   }
 
@@ -9640,6 +9694,20 @@ class EdumindApp {
     }
 
     document.getElementById('rcptTotalPaid').textContent = `${Number(res.total_paid).toLocaleString('fr-FR')} DA`;
+
+    const multiTotalRem = payments.reduce((acc, x) => acc + (parseFloat(x.remaining_amount) || 0), 0);
+    this._currentReceipt = {
+      receipt_no: res.receipt_no,
+      student_name: `${st.first_name || ''} ${st.last_name || ''}`.trim(),
+      parent_name: st.parent_name || 'ولي أمر التلميذ',
+      parent_phone: st.parent_phone || st.phone || '',
+      group_name: payments.map(x => x.group_name).filter(Boolean).join(', ') || (isAr ? 'أفواج متعددة' : 'Multi-cours'),
+      amount: `${Number(res.total_paid).toLocaleString('fr-FR')} DA`,
+      remaining: `${Number(multiTotalRem).toLocaleString('fr-FR')} DA`,
+      date: pDate.toLocaleDateString(isAr ? 'ar-DZ' : 'fr-FR'),
+      time: pDate.toLocaleTimeString(isAr ? 'ar-DZ' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })
+    };
+
     document.getElementById('modalReceipt').classList.add('active');
   }
 
@@ -9724,6 +9792,18 @@ class EdumindApp {
         familyRemBox.style.display = 'none';
       }
     }
+
+    this._currentReceipt = {
+      receipt_no: res.receipt_no,
+      student_name: parent.full_name || (isAr ? 'أبناء العائلة' : 'Enfants de la famille'),
+      parent_name: parent.full_name || (isAr ? 'ولي أمر التلاميذ' : 'Parent'),
+      parent_phone: parent.phone || parent.phone_secondary || '',
+      group_name: isAr ? `دفع عائلي (${res.children_count || 1} أبناء)` : `Paiement familial (${res.children_count || 1} enfants)`,
+      amount: `${Number(res.total_paid).toLocaleString('fr-FR')} DA`,
+      remaining: `${Number(totalRemaining).toLocaleString('fr-FR')} DA`,
+      date: pDate.toLocaleDateString(isAr ? 'ar-DZ' : 'fr-FR'),
+      time: pDate.toLocaleTimeString(isAr ? 'ar-DZ' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })
+    };
 
     document.getElementById('modalReceipt').classList.add('active');
   }
@@ -15574,6 +15654,480 @@ class EdumindApp {
     document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
     this._savingStudent = false;
     this._savingTeacher = false;
+  }
+
+  // ===========================================================================
+  // PARENT COMMUNICATION & WHATSAPP HUB (مركز التواصل ومراسلة الأولياء)
+  // ===========================================================================
+
+  formatPhoneForWhatsApp(phone) {
+    if (!phone) return '';
+    let clean = String(phone).replace(/[\s\-\.\(\)\+]/g, '');
+    if (clean.startsWith('00213')) {
+      clean = clean.substring(2);
+    } else if (clean.startsWith('0') && clean.length === 10) {
+      // 05, 06, 07, 08, 09, 02, 03, 04...
+      clean = '213' + clean.substring(1);
+    } else if (!clean.startsWith('213') && clean.length === 9) {
+      clean = '213' + clean;
+    }
+    return clean;
+  }
+
+  buildWhatsAppMessage(template, data = {}) {
+    if (!template) return '';
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
+    const schoolName = this.settings?.school_name || 'EDUMIND ACADEMY';
+    const today = new Date();
+    const dateStr = data.date || today.toLocaleDateString(isAr ? 'ar-DZ' : 'fr-FR');
+    const timeStr = data.heure || today.toLocaleTimeString(isAr ? 'ar-DZ' : 'fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+    return template
+      .replace(/\{nom_eleve\}/g, data.nom_eleve || data.student_name || (isAr ? 'التلميذ' : "l'élève"))
+      .replace(/\{nom_parent\}/g, data.nom_parent || data.parent_name || (isAr ? 'ولي أمر التلميذ' : 'Parent'))
+      .replace(/\{groupe\}/g, data.groupe || data.group_name || '-')
+      .replace(/\{matiere\}/g, data.matiere || data.subject_name || '-')
+      .replace(/\{montant\}/g, data.montant != null ? String(data.montant) : '0')
+      .replace(/\{recu_no\}/g, data.recu_no || data.receipt_no || '-')
+      .replace(/\{reste\}/g, data.reste != null ? String(data.reste) : '0')
+      .replace(/\{date\}/g, dateStr)
+      .replace(/\{heure\}/g, timeStr)
+      .replace(/\{etablissement\}/g, schoolName);
+  }
+
+  openWhatsApp(phone, messageText) {
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
+    const cleanPhone = this.formatPhoneForWhatsApp(phone);
+    if (!cleanPhone) {
+      this.showToast(isAr ? 'رقم هاتف الولي غير متوفر أو غير صالح' : 'Numéro du parent invalide ou absent', 'warning');
+      return false;
+    }
+    const encoded = encodeURIComponent(messageText || '');
+    const url = `https://wa.me/${cleanPhone}?text=${encoded}`;
+    window.open(url, '_blank');
+    return true;
+  }
+
+  sendCurrentReceiptViaWhatsApp() {
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
+    const rcpt = this._currentReceipt || {};
+    const receiptNo = rcpt.receipt_no || document.getElementById('rcptNumber')?.textContent?.trim() || '';
+    const studentName = rcpt.student_name || document.getElementById('rcptStudent')?.textContent?.trim() || '';
+    const groupName = rcpt.group_name || document.getElementById('rcptGroup')?.textContent?.trim() || '';
+    const totalPaid = rcpt.amount || document.getElementById('rcptTotalPaid')?.textContent?.trim() || '0 DA';
+    const remaining = rcpt.remaining || document.getElementById('rcptRemaining')?.textContent?.trim() || document.getElementById('rcptFamilyTotalRemaining')?.textContent?.trim() || '0 DA';
+    const date = rcpt.date || document.getElementById('rcptDate')?.textContent?.trim() || '';
+
+    let parentPhone = rcpt.parent_phone || '';
+    let parentName = rcpt.parent_name || (isAr ? 'ولي أمر التلميذ' : 'Parent');
+
+    if (!parentPhone) {
+      const matriculeText = document.getElementById('rcptMatricule')?.textContent?.trim() || '';
+      if (/^[0-9\+\s\-]{8,}$/.test(matriculeText)) {
+        parentPhone = matriculeText;
+      }
+    }
+
+    if (!parentPhone) {
+      const inputPhone = prompt(isAr ? 'يرجى إدخال أو تأكيد رقم WhatsApp لولي التلميذ:' : 'Veuillez saisir le numéro WhatsApp du parent :', '05');
+      if (!inputPhone) return;
+      parentPhone = inputPhone.trim();
+    }
+
+    const template = this.settings?.whatsapp_tpl_payment || 
+      `السلام عليكم ورحمة الله،\nولي أمر التلميذ {nom_eleve} المحترم،\nنؤكد لكم استلام دفعة مالية بقيمة *{montant}* الخاصة بفوج *{groupe}*.\nرقم الوصل: *{recu_no}*\nالمتبقي كدين: *{reste}*\nالتاريخ: {date}\nشكراً لثقتكم بمؤسسة {etablissement}.`;
+
+    const message = this.buildWhatsAppMessage(template, {
+      nom_eleve: studentName,
+      nom_parent: parentName,
+      groupe: groupName,
+      montant: totalPaid,
+      reste: remaining,
+      recu_no: receiptNo,
+      date: date
+    });
+
+    const opened = this.openWhatsApp(parentPhone, message);
+    if (opened) {
+      this.showToast(isAr ? 'جاري فتح المحادثة على WhatsApp بنجاح ✓' : 'Ouverture de WhatsApp...', 'success');
+    }
+  }
+
+  async loadCommunicationView(forceReload = false) {
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
+    try {
+      // 1. Fetch Stats
+      const resStats = await fetch('/api/communication/stats');
+      const dataStats = await resStats.json();
+      if (dataStats.success && dataStats.stats) {
+        const s = dataStats.stats;
+        const elTotal = document.getElementById('commKpiTotalParents');
+        const elAbsents = document.getElementById('commKpiAbsentsToday');
+        const elUnpaid = document.getElementById('commKpiUnpaidStudents');
+        if (elTotal) elTotal.textContent = (s.parents_with_phone || 0).toLocaleString();
+        if (elAbsents) elAbsents.textContent = (s.absents_today || 0).toLocaleString();
+        if (elUnpaid) elUnpaid.textContent = (s.unpaid_students || 0).toLocaleString();
+      }
+
+      // 2. Populate Group Filter dropdown if needed
+      const groupSelect = document.getElementById('commGroupFilter');
+      if (groupSelect && (groupSelect.options.length <= 1 || forceReload)) {
+        const resG = await fetch('/api/groups');
+        const dataG = await resG.json();
+        if (dataG.success && Array.isArray(dataG.groups)) {
+          const currentVal = groupSelect.value || 'all';
+          groupSelect.innerHTML = `<option value="all">${isAr ? '-- جميع الأفواج --' : '-- Tous les groupes --'}</option>` +
+            dataG.groups.map(g => `<option value="${g.id}">${this.escapeHtml(g.name)} (${this.escapeHtml(g.subject_name || '')})</option>`).join('');
+          groupSelect.value = currentVal;
+        }
+      }
+
+      // 3. Ensure Composer text is set
+      const msgText = document.getElementById('commMessageText');
+      if (msgText && (!msgText.value.trim() || forceReload)) {
+        this.onCommMsgTypeChange();
+      } else {
+        this.updateCommPreview();
+      }
+
+      // 4. Fetch recipients
+      await this.filterCommRecipients();
+    } catch (err) {
+      console.error('Failed to load communication view:', err);
+      this.showToast(isAr ? 'تعذر تحميل بيانات مركز التواصل' : 'Erreur de chargement du centre de communication', 'error');
+    }
+  }
+
+  setCommFilterType(type) {
+    const catSelect = document.getElementById('commCategoryFilter');
+    if (catSelect) catSelect.value = type;
+
+    const typeSelect = document.getElementById('commMsgTypeSelect');
+    if (typeSelect) {
+      if (type === 'absents_today') typeSelect.value = 'absence';
+      else if (type === 'unpaid') typeSelect.value = 'reminder';
+      this.onCommMsgTypeChange();
+    }
+
+    this.filterCommRecipients();
+  }
+
+  onCommMsgTypeChange() {
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
+    const typeSelect = document.getElementById('commMsgTypeSelect');
+    const msgText = document.getElementById('commMessageText');
+    if (!typeSelect || !msgText) return;
+
+    const val = typeSelect.value;
+    let template = '';
+    if (val === 'reminder') {
+      template = this.settings?.whatsapp_tpl_reminder || 
+        (isAr ? 'السلام عليكم ورحمة الله،\nنود تذكيركم بضرورة تسوية الاشتراك الشهري للتلميذ: *{nom_eleve}* في فوج: *{groupe}*.\nالمبلغ المتبقي: *{reste} دج*.\nنشكركم على حسن تعاونكم — {etablissement}.'
+              : "Bonjour,\nNous vous rappelons le règlement de la mensualité de l'élève *{nom_eleve}* pour le cours *{groupe}*.\nReste à régler : *{reste} DA*.\nMerci de votre confiance — {etablissement}.");
+    } else if (val === 'absence') {
+      template = this.settings?.whatsapp_tpl_absence ||
+        (isAr ? 'السلام عليكم ورحمة الله،\nنعلمكم بغياب التلميذ: *{nom_eleve}* عن حصة مادة: *{matiere}* اليوم بتاريخ: {date}.\nيرجى التواصل مع إدارة المؤسسة لتبرير الغياب — {etablissement}.'
+              : "Bonjour,\nNous vous informons de l'absence de l'élève *{nom_eleve}* au cours de *{matiere}* le {date}.\nMerci de contacter l'administration — {etablissement}.");
+    } else if (val === 'late') {
+      template = this.settings?.whatsapp_tpl_late ||
+        (isAr ? 'السلام عليكم ورحمة الله،\nنعلمكم بتأخر التلميذ: *{nom_eleve}* عن حصة: *{groupe}* على الساعة: {heure}.\nيرجى الحرص على الحضور في الوقت المحدد — {etablissement}.'
+              : "Bonjour,\nNous vous informons du retard de l'élève *{nom_eleve}* au cours de *{groupe}* à {heure}.\nMerci de veiller à la ponctualité — {etablissement}.");
+    } else if (val === 'entrance') {
+      template = this.settings?.whatsapp_tpl_entrance ||
+        (isAr ? 'السلام عليكم، نؤكد لكم تسجيل دخول التلميذ: *{nom_eleve}* إلى مؤسسة {etablissement} على الساعة: {heure}.'
+              : "Bonjour,\nNous confirmons l'entrée de l'élève *{nom_eleve}* à l'établissement à {heure}.");
+    } else if (val === 'payment') {
+      template = this.settings?.whatsapp_tpl_payment ||
+        (isAr ? 'السلام عليكم ورحمة الله،\nولي أمر التلميذ {nom_eleve} المحترم،\nنؤكد لكم استلام دفعة مالية بقيمة *{montant}* الخاصة بفوج *{groupe}*.\nرقم الوصل: *{recu_no}*\nالمتبقي كدين: *{reste}*\nالتاريخ: {date}\nشكراً لثقتكم بمؤسسة {etablissement}.'
+              : "Bonjour,\nReçu de paiement pour l'élève *{nom_eleve}* ({groupe}) :\nMontant versé : *{montant}*\nReçu N° : *{recu_no}*\nReste dû : *{reste}*\nDate : {date}\nMerci — {etablissement}.");
+    } else {
+      template = isAr ? 'السلام عليكم ورحمة الله،\nنحيطكم علماً بأن...' : 'Bonjour,\nNous vous informons que...';
+    }
+
+    msgText.value = template;
+    this.updateCommPreview();
+  }
+
+  insertCommTag(tag) {
+    const textarea = document.getElementById('commMessageText');
+    if (!textarea) return;
+    const start = textarea.selectionStart || textarea.value.length;
+    const end = textarea.selectionEnd || textarea.value.length;
+    const text = textarea.value;
+    textarea.value = text.substring(0, start) + ' ' + tag + ' ' + text.substring(end);
+    textarea.focus();
+    textarea.selectionStart = textarea.selectionEnd = start + tag.length + 2;
+    this.updateCommPreview();
+  }
+
+  updateCommPreview() {
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
+    const textarea = document.getElementById('commMessageText');
+    const preview = document.getElementById('commPreviewBubble');
+    if (!textarea || !preview) return;
+
+    const sampleData = {
+      nom_eleve: isAr ? 'أحمد بن علي' : 'Ahmed Benali',
+      nom_parent: isAr ? 'السيد محمد بن علي' : 'M. Mohamed Benali',
+      groupe: isAr ? 'فوج 4 متوسط رياضيات' : 'BAC Maths G1',
+      matiere: isAr ? 'الرياضيات' : 'Mathématiques',
+      montant: '2,500 DA',
+      reste: '1,000 DA',
+      recu_no: 'REC-2026-0042',
+      date: new Date().toLocaleDateString(isAr ? 'ar-DZ' : 'fr-FR'),
+      heure: new Date().toLocaleTimeString(isAr ? 'ar-DZ' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      etablissement: this.settings?.school_name || 'EDUMIND ACADEMY'
+    };
+
+    const rendered = this.buildWhatsAppMessage(textarea.value, sampleData);
+    const escaped = this.escapeHtml(rendered)
+      .replace(/\n/g, '<br>')
+      .replace(/\*([^*]+)\*/g, '<strong>$1</strong>');
+
+    preview.innerHTML = escaped || `<span style="color: #94a3b8; font-style: italic;">${isAr ? 'اكتب نص الرسالة أعلاه لمشاهدة المعاينة المباشرة...' : 'Écrivez votre message pour voir l aperçu...'}</span>`;
+  }
+
+  async filterCommRecipients() {
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
+    const groupId = document.getElementById('commGroupFilter')?.value || 'all';
+    const filterType = document.getElementById('commCategoryFilter')?.value || 'all';
+    const tbody = document.getElementById('commRecipientsTableBody');
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-muted);"><i class="fa-solid fa-spinner fa-spin" style="font-size: 20px;"></i> ${isAr ? 'جاري تحميل قائمة الأولياء...' : 'Chargement des destinataires...'}</td></tr>`;
+    }
+
+    try {
+      const res = await fetch(`/api/communication/recipients?group_id=${groupId}&filter_type=${filterType}`);
+      const data = await res.json();
+      if (!data.success) {
+        throw new Error(data.error || 'Failed to fetch recipients');
+      }
+      this._commRecipients = data.recipients || [];
+      this.renderCommRecipients(this._commRecipients);
+    } catch (err) {
+      console.error('Error fetching communication recipients:', err);
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 25px; color: #ef4444;"><i class="fa-solid fa-circle-exclamation"></i> ${isAr ? 'حدث خطأ أثناء تحميل القائمة' : 'Erreur de chargement des destinataires'}</td></tr>`;
+      }
+    }
+  }
+
+  filterCommRecipientsTable() {
+    const query = (document.getElementById('commSearchRecipient')?.value || '').toLowerCase().trim();
+    if (!this._commRecipients) return;
+    if (!query) {
+      this.renderCommRecipients(this._commRecipients);
+      return;
+    }
+    const filtered = this._commRecipients.filter(r => {
+      const name = `${r.student_name || ''} ${r.parent_name || ''}`.toLowerCase();
+      const phone = `${r.parent_phone || ''} ${r.student_phone || ''}`;
+      const mat = (r.matricule || '').toLowerCase();
+      return name.includes(query) || phone.includes(query) || mat.includes(query);
+    });
+    this.renderCommRecipients(filtered);
+  }
+
+  renderCommRecipients(list) {
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
+    const tbody = document.getElementById('commRecipientsTableBody');
+    const badge = document.getElementById('commRecipientsCountBadge');
+    if (badge) badge.textContent = list.length;
+    if (!tbody) return;
+
+    if (!list || list.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="6" style="text-align: center; padding: 40px; color: var(--text-muted);">
+            <i class="fa-solid fa-users-slash" style="font-size: 28px; opacity: 0.5; margin-bottom: 8px; display: block;"></i>
+            ${isAr ? 'لا يوجد أي أولياء مطابقين للمعايير المحددة.' : 'Aucun destinataire correspondant aux filtres.'}
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = list.map((r, idx) => {
+      const phone = r.parent_phone || r.student_phone || '';
+      const hasPhone = !!phone;
+
+      let statusBadge = '';
+      if (r.is_absent_today) {
+        statusBadge = `<span class="badge-pill badge-red" style="font-size: 11px;"><i class="fa-solid fa-user-xmark"></i> ${isAr ? 'غائب اليوم' : 'Absent'}</span>`;
+      } else if (r.debt_amount > 0) {
+        statusBadge = `<span class="badge-pill badge-yellow" style="font-size: 11px;"><i class="fa-solid fa-clock"></i> ${isAr ? 'دين: ' + Number(r.debt_amount).toLocaleString() + ' دج' : 'Dette: ' + Number(r.debt_amount).toLocaleString() + ' DA'}</span>`;
+      } else {
+        statusBadge = `<span class="badge-pill badge-green" style="font-size: 11px;"><i class="fa-solid fa-circle-check"></i> ${isAr ? 'منتظم' : 'À jour'}</span>`;
+      }
+
+      return `
+        <tr>
+          <td style="color: var(--text-muted); font-weight: 700; text-align: center;">${idx + 1}</td>
+          <td>
+            <div style="font-weight: 800; color: var(--text-heading); font-size: 13.5px;">${this.escapeHtml(r.student_name)}</div>
+            <div style="font-size: 11px; color: #60a5fa; font-family: monospace;">${this.escapeHtml(r.matricule || '')}</div>
+          </td>
+          <td>
+            <div style="font-weight: 600; font-size: 12.5px;">${this.escapeHtml(r.group_name || '-')}</div>
+            <div style="font-size: 11px; color: var(--text-muted);">${this.escapeHtml(r.subject_name || '')}</div>
+          </td>
+          <td>
+            ${hasPhone ? `
+              <span class="comm-phone-badge" style="font-size: 12px; font-weight: 700;">
+                <i class="fa-brands fa-whatsapp"></i> ${this.escapeHtml(phone)}
+              </span>
+            ` : `
+              <span style="color: #ef4444; font-size: 11.5px; font-weight: 600;">
+                <i class="fa-solid fa-circle-xmark"></i> ${isAr ? 'لا يوجد رقم' : 'Sans tél.'}
+              </span>
+            `}
+          </td>
+          <td>${statusBadge}</td>
+          <td style="text-align: center;">
+            ${hasPhone ? `
+              <button type="button" class="btn-whatsapp" onclick="app.sendSingleWhatsAppFromComm(${r.id || r.student_id})" style="font-size: 11px; padding: 5px 12px; border-radius: 6px;">
+                <i class="fa-brands fa-whatsapp"></i>
+                <span>${isAr ? 'مراسلة' : 'Envoyer'}</span>
+              </button>
+            ` : `
+              <button type="button" class="btn-secondary" disabled style="font-size: 11px; padding: 5px 12px; opacity: 0.45; cursor: not-allowed; border-radius: 6px;">
+                <span>${isAr ? 'غير متاح' : 'Indisponible'}</span>
+              </button>
+            `}
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  sendSingleWhatsAppFromComm(studentId) {
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
+    const r = (this._commRecipients || []).find(x => (x.id == studentId || x.student_id == studentId));
+    if (!r) {
+      this.showToast(isAr ? 'تعذر العثور على بيانات التلميذ' : 'Élève non trouvé', 'error');
+      return;
+    }
+    const phone = r.parent_phone || r.student_phone;
+    if (!phone) {
+      this.showToast(isAr ? 'لا يوجد رقم هاتف مسجل لهذا التلميذ' : 'Aucun numéro de téléphone pour cet élève', 'warning');
+      return;
+    }
+
+    const rawTemplate = document.getElementById('commMessageText')?.value || '';
+    const message = this.buildWhatsAppMessage(rawTemplate, {
+      nom_eleve: r.student_name,
+      nom_parent: r.parent_name || (isAr ? 'ولي أمر التلميذ' : 'Parent'),
+      groupe: r.group_name || '-',
+      matiere: r.subject_name || '-',
+      reste: r.debt_amount || 0,
+      montant: r.last_paid_amount || 0,
+      recu_no: r.last_receipt_no || '-',
+      date: new Date().toLocaleDateString(isAr ? 'ar-DZ' : 'fr-FR'),
+      heure: new Date().toLocaleTimeString(isAr ? 'ar-DZ' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })
+    });
+
+    this.openWhatsApp(phone, message);
+  }
+
+  startBatchWhatsAppQueue() {
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
+    const validRecipients = (this._commRecipients || []).filter(r => (r.parent_phone || r.student_phone));
+    if (validRecipients.length === 0) {
+      this.showToast(isAr ? 'لا يوجد أولياء بأرقام هواتف صالحة في القائمة الحالية.' : 'Aucun parent avec un numéro valide dans la liste.', 'warning');
+      return;
+    }
+
+    let currentIndex = 0;
+    const rawTemplate = document.getElementById('commMessageText')?.value || '';
+
+    const processNext = () => {
+      if (currentIndex >= validRecipients.length) {
+        this.showToast(isAr ? 'اكتمل إرسال جميع الرسائل المتتابعة بنجاح! ✓' : 'File d envoi WhatsApp terminée avec succès !', 'success');
+        return;
+      }
+
+      const r = validRecipients[currentIndex];
+      const message = this.buildWhatsAppMessage(rawTemplate, {
+        nom_eleve: r.student_name,
+        nom_parent: r.parent_name || (isAr ? 'ولي أمر التلميذ' : 'Parent'),
+        groupe: r.group_name || '-',
+        matiere: r.subject_name || '-',
+        reste: r.debt_amount || 0,
+        montant: r.last_paid_amount || 0,
+        recu_no: r.last_receipt_no || '-'
+      });
+
+      const phone = r.parent_phone || r.student_phone;
+      const proceed = confirm(
+        isAr 
+          ? `[${currentIndex + 1} / ${validRecipients.length}] إرسال إلى ولي التلميذ: ${r.student_name}\nالهاتف: ${phone}\n\nهل ترغب في فتح محادثة WhatsApp الآن؟`
+          : `[${currentIndex + 1} / ${validRecipients.length}] Envoyer à : ${r.student_name}\nTél : ${phone}\n\nOuvrir la conversation WhatsApp ?`
+      );
+
+      if (proceed) {
+        this.openWhatsApp(phone, message);
+        currentIndex++;
+        setTimeout(processNext, 700);
+      } else {
+        const skip = confirm(isAr ? 'هل تريد تخطي هذا التلميذ والانتقال للتالي؟' : 'Voulez-vous passer au suivant ?');
+        if (skip) {
+          currentIndex++;
+          processNext();
+        }
+      }
+    };
+
+    processNext();
+  }
+
+  openWhatsAppTemplatesModal() {
+    const elRem = document.getElementById('tplInputReminder');
+    const elAbs = document.getElementById('tplInputAbsence');
+    const elLate = document.getElementById('tplInputLate');
+    const elEntr = document.getElementById('tplInputEntrance');
+    const elPay = document.getElementById('tplInputPayment');
+
+    if (elRem) elRem.value = this.settings?.whatsapp_tpl_reminder || '';
+    if (elAbs) elAbs.value = this.settings?.whatsapp_tpl_absence || '';
+    if (elLate) elLate.value = this.settings?.whatsapp_tpl_late || '';
+    if (elEntr) elEntr.value = this.settings?.whatsapp_tpl_entrance || '';
+    if (elPay) elPay.value = this.settings?.whatsapp_tpl_payment || '';
+
+    const modal = document.getElementById('modalWhatsAppTemplates');
+    if (modal) modal.classList.add('active');
+  }
+
+  async saveWhatsAppTemplates() {
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
+    const payload = {
+      whatsapp_tpl_reminder: document.getElementById('tplInputReminder')?.value?.trim() || '',
+      whatsapp_tpl_absence: document.getElementById('tplInputAbsence')?.value?.trim() || '',
+      whatsapp_tpl_late: document.getElementById('tplInputLate')?.value?.trim() || '',
+      whatsapp_tpl_entrance: document.getElementById('tplInputEntrance')?.value?.trim() || '',
+      whatsapp_tpl_payment: document.getElementById('tplInputPayment')?.value?.trim() || ''
+    };
+
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data.success) {
+        Object.assign(this.settings, payload);
+        this.closeModals();
+        this.showToast(isAr ? 'تم حفظ قوالب رسائل الواتساب بنجاح ✓' : 'Modèles WhatsApp enregistrés avec succès ✓', 'success');
+        if (this.currentView === 'communication') {
+          this.onCommMsgTypeChange();
+        }
+      } else {
+        throw new Error(data.error || 'Failed to save templates');
+      }
+    } catch (err) {
+      console.error('Error saving WhatsApp templates:', err);
+      this.showToast(isAr ? 'حدث خطأ أثناء حفظ القوالب' : 'Erreur lors de l enregistrement des modèles', 'error');
+    }
   }
 }
 

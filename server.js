@@ -1755,13 +1755,16 @@ app.get('/api/payments', (req, res) => {
 app.get('/api/payments/:id', (req, res) => {
   try {
     const payment = DB.queryOne(`
-      SELECT p.*, s.first_name, s.last_name, s.matricule, s.phone as student_phone, s.parent_phone,
+      SELECT p.*, s.first_name, s.last_name, s.matricule, s.phone as student_phone,
+             COALESCE(s.parent_phone, pr.phone) as parent_phone,
+             COALESCE(s.parent_name, pr.full_name) as parent_name,
              l.name as level_name,
              g.name as group_name, g.price_monthly,
              sub.name as subject_name,
              t.first_name || ' ' || t.last_name as teacher_name
       FROM payments p
       JOIN students s ON p.student_id = s.id
+      LEFT JOIN parents pr ON s.parent_id = pr.id
       LEFT JOIN levels l ON s.level_id = l.id
       JOIN groups g ON p.group_id = g.id
       JOIN subjects sub ON g.subject_id = sub.id
@@ -4371,6 +4374,148 @@ app.post('/api/database/repair', (req, res) => {
     } else {
       res.status(500).json({ success: false, error: result.error || 'Échec de la réparation' });
     }
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ==========================================================================
+// PARENT COMMUNICATION & WHATSAPP HUB ENDPOINTS
+// ==========================================================================
+app.get('/api/communication/stats', (req, res) => {
+  try {
+    const totalWithPhone = DB.queryOne(`
+      SELECT COUNT(DISTINCT id) as count FROM students
+      WHERE active = 1 AND (
+        (parent_phone IS NOT NULL AND length(trim(parent_phone)) >= 9) OR
+        (phone IS NOT NULL AND length(trim(phone)) >= 9)
+      )
+    `).count;
+
+    const today = new Date().toISOString().split('T')[0];
+    const absentsToday = DB.queryOne(`
+      SELECT COUNT(DISTINCT student_id) as count FROM discipline_absences
+      WHERE (absence_date = ? OR substr(absence_date, 1, 10) = ?) AND is_justified = 0
+    `, [today, today]).count;
+
+    const unpaidCount = DB.queryOne(`
+      SELECT COUNT(DISTINCT student_id) as count FROM payments
+      WHERE remaining_amount > 0
+    `).count;
+
+    res.json({
+      success: true,
+      stats: {
+        parents_with_phone: totalWithPhone,
+        absents_today: absentsToday,
+        unpaid_students: unpaidCount,
+        totalWithPhone,
+        absentsToday,
+        unpaidCount
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/communication/recipients', (req, res) => {
+  try {
+    const { group_id, filter_type = 'all' } = req.query;
+    const today = new Date().toISOString().split('T')[0];
+
+    let sql = `
+      SELECT DISTINCT s.id as student_id, s.matricule, s.first_name, s.last_name,
+             s.phone as student_phone, s.parent_name, s.parent_phone,
+             l.name as level_name,
+             g.id as group_id, g.name as group_name,
+             sub.name as subject_name,
+             t.first_name || ' ' || t.last_name as teacher_name
+      FROM students s
+      LEFT JOIN levels l ON s.level_id = l.id
+      LEFT JOIN enrollments e ON s.id = e.student_id AND e.status = 'active'
+      LEFT JOIN groups g ON e.group_id = g.id
+      LEFT JOIN subjects sub ON g.subject_id = sub.id
+      LEFT JOIN teachers t ON g.teacher_id = t.id
+      WHERE s.active = 1
+    `;
+    const params = [];
+
+    if (group_id && group_id !== 'all') {
+      sql += ` AND g.id = ?`;
+      params.push(group_id);
+    }
+
+    if (filter_type === 'absents_today') {
+      sql += ` AND s.id IN (
+        SELECT student_id FROM discipline_absences
+        WHERE (absence_date = ? OR substr(absence_date, 1, 10) = ?) AND is_justified = 0
+      )`;
+      params.push(today, today);
+    } else if (filter_type === 'unpaid') {
+      sql += ` AND s.id IN (
+        SELECT student_id FROM payments WHERE remaining_amount > 0
+      )`;
+    }
+
+    sql += ` ORDER BY s.last_name ASC, s.first_name ASC`;
+
+    const rows = DB.queryAll(sql, params);
+
+    const recipients = rows.map(r => {
+      const targetPhone = (r.parent_phone && r.parent_phone.trim().length >= 8) ? r.parent_phone.trim() : (r.student_phone || '').trim();
+
+      const debtRow = DB.queryOne(`
+        SELECT SUM(remaining_amount) as total_debt, month_period
+        FROM payments WHERE student_id = ? AND remaining_amount > 0
+      `, [r.student_id]);
+
+      const absenceRow = DB.queryOne(`
+        SELECT absence_date, time_slot, period_type, subject_name
+        FROM discipline_absences
+        WHERE student_id = ? AND (absence_date = ? OR substr(absence_date, 1, 10) = ?)
+        ORDER BY id DESC LIMIT 1
+      `, [r.student_id, today, today]);
+
+      const lastPay = DB.queryOne(`
+        SELECT receipt_no, paid_amount, remaining_amount, month_period, payment_date
+        FROM payments WHERE student_id = ?
+        ORDER BY id DESC LIMIT 1
+      `, [r.student_id]);
+
+      return {
+        id: r.student_id,
+        student_id: r.student_id,
+        matricule: r.matricule,
+        student_name: `${r.first_name} ${r.last_name}`,
+        first_name: r.first_name,
+        last_name: r.last_name,
+        level_name: r.level_name || '',
+        group_id: r.group_id,
+        group_name: r.group_name || 'Sans groupe',
+        subject_name: r.subject_name || '',
+        teacher_name: r.teacher_name || '',
+        parent_name: r.parent_name || 'Parent',
+        phone: targetPhone,
+        parent_phone: targetPhone,
+        student_phone: r.student_phone || '',
+        debt: (debtRow && debtRow.total_debt) ? debtRow.total_debt : 0,
+        debt_amount: (debtRow && debtRow.total_debt) ? debtRow.total_debt : 0,
+        debt_period: debtRow ? debtRow.month_period : '',
+        last_receipt: lastPay ? lastPay.receipt_no : '',
+        last_receipt_no: lastPay ? lastPay.receipt_no : '',
+        last_paid: lastPay ? lastPay.paid_amount : 0,
+        last_paid_amount: lastPay ? lastPay.paid_amount : 0,
+        last_remaining: lastPay ? lastPay.remaining_amount : 0,
+        last_month: lastPay ? lastPay.month_period : '',
+        is_absent_today: !!absenceRow,
+        absence_date: absenceRow ? absenceRow.absence_date : today,
+        time_slot: absenceRow ? absenceRow.time_slot : 'Horaire habituel',
+        period_type: absenceRow ? absenceRow.period_type : 'absence'
+      };
+    });
+
+    res.json({ success: true, count: recipients.length, recipients });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
