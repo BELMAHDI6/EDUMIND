@@ -10812,7 +10812,37 @@ class EdumindApp {
   }
 
   onTeacherRemunTypeChange() {
-    // Dynamic styling when selecting mode
+    const mode = document.getElementById('teacherRemunType')?.value || '';
+    const row = document.getElementById('teacherRemunInputsRow');
+
+    const fieldMap = {
+      percent: ['wrapTeacherRemunRate'],
+      percent_per_student: ['wrapTeacherRemunRate'],
+      hourly: ['wrapTeacherTarifHeure'],
+      hourly_per_student: ['wrapTeacherTarifHeure'],
+      per_session: ['wrapTeacherTarifSeance'],
+      session_per_student: ['wrapTeacherTarifSeance'],
+      fixed_salary: ['wrapTeacherSalaireFixe'],
+      fixed_per_student: ['wrapTeacherTarifParEleve']
+    };
+
+    const allWraps = [
+      'wrapTeacherRemunRate',
+      'wrapTeacherTarifHeure',
+      'wrapTeacherTarifSeance',
+      'wrapTeacherSalaireFixe',
+      'wrapTeacherTarifParEleve'
+    ];
+
+    const activeWraps = fieldMap[mode] || [];
+    if (row) {
+      row.style.display = activeWraps.length > 0 ? 'flex' : 'none';
+    }
+
+    allWraps.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = activeWraps.includes(id) ? 'block' : 'none';
+    });
   }
 
   async openModalTeacherPayout(teacherId) {
@@ -12353,12 +12383,13 @@ class EdumindApp {
     document.getElementById('teacherFirstName').value = '';
     document.getElementById('teacherLastName').value = '';
     document.getElementById('teacherPhone').value = '';
-    document.getElementById('teacherRemunType').value = 'percent';
+    document.getElementById('teacherRemunType').value = '';
     document.getElementById('teacherRemunRate').value = '50';
     document.getElementById('teacherTarifHeure').value = '1200';
     document.getElementById('teacherTarifSeance').value = '2000';
     document.getElementById('teacherSalaireFixe').value = '40000';
     document.getElementById('teacherTarifParEleve').value = '1000';
+    this.onTeacherRemunTypeChange();
 
     const submitBtn = document.querySelector('#teacherForm button[type="submit"]');
     if (submitBtn) {
@@ -12393,6 +12424,7 @@ class EdumindApp {
     document.getElementById('teacherTarifSeance').value = t.tarif_seance ?? 2000;
     document.getElementById('teacherSalaireFixe').value = t.salaire_fixe ?? 40000;
     document.getElementById('teacherTarifParEleve').value = t.tarif_par_eleve ?? 1000;
+    this.onTeacherRemunTypeChange();
 
     const submitBtn = document.querySelector('#teacherForm button[type="submit"]');
     if (submitBtn) {
@@ -12416,6 +12448,13 @@ class EdumindApp {
 
     if (!firstName || !lastName) {
       this.showToast(isAr ? 'يرجى إدخال الاسم واللقب للأستاذ' : 'Veuillez saisir le nom et prénom de l’enseignant.', 'warning');
+      return;
+    }
+
+    const remunType = document.getElementById('teacherRemunType')?.value || '';
+    if (!remunType) {
+      this.showToast(isAr ? 'يرجى اختيار طريقة الدفع للأستاذ من القائمة' : 'Veuillez choisir un mode de rémunération.', 'warning');
+      document.getElementById('teacherRemunType')?.focus();
       return;
     }
 

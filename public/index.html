@@ -4796,6 +4796,7 @@
           <div class="form-group">
             <label class="form-label">Mode par défaut</label>
             <select id="teacherRemunType" class="form-control" onchange="app.onTeacherRemunTypeChange()">
+              <option value="">-- اختر طريقة الدفع / Choisir le mode de rémunération --</option>
               <option value="percent">1. Pourcentage sur encaissements (%)</option>
               <option value="hourly">2. Tarif horaire (DA / Heure)</option>
               <option value="per_session">3. Tarif par séance (DA / Séance)</option>
@@ -4806,26 +4807,24 @@
               <option value="fixed_per_student">8. Forfait fixe par élève inscrit</option>
             </select>
           </div>
-          <div class="form-row" id="teacherRemunInputsRow" style="margin-top: 10px;">
-            <div class="form-group">
+          <div class="form-row" id="teacherRemunInputsRow" style="margin-top: 10px; display: none;">
+            <div class="form-group" id="wrapTeacherRemunRate" style="display: none;">
               <label class="form-label">Pourcentage (%)</label>
               <input type="number" id="teacherRemunRate" class="form-control" value="50">
             </div>
-            <div class="form-group">
+            <div class="form-group" id="wrapTeacherTarifHeure" style="display: none;">
               <label class="form-label">Tarif Horaire (DA/h)</label>
               <input type="number" id="teacherTarifHeure" class="form-control" value="1200">
             </div>
-          </div>
-          <div class="form-row" style="margin-top: 8px;">
-            <div class="form-group">
+            <div class="form-group" id="wrapTeacherTarifSeance" style="display: none;">
               <label class="form-label">Tarif / Séance (DA)</label>
               <input type="number" id="teacherTarifSeance" class="form-control" value="2000">
             </div>
-            <div class="form-group">
+            <div class="form-group" id="wrapTeacherSalaireFixe" style="display: none;">
               <label class="form-label">Salaire Fixe (DA)</label>
               <input type="number" id="teacherSalaireFixe" class="form-control" value="40000">
             </div>
-            <div class="form-group">
+            <div class="form-group" id="wrapTeacherTarifParEleve" style="display: none;">
               <label class="form-label">Tarif / Élève (DA)</label>
               <input type="number" id="teacherTarifParEleve" class="form-control" value="1000">
             </div>
