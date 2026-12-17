@@ -2180,6 +2180,13 @@ class EdumindApp {
   }
 
   switchView(viewName, forceReload = false) {
+    // If leaving settings with pending unsaved changes, flush auto-save immediately
+    if (this.currentView === 'settings' && viewName !== 'settings' && this._settingsSaveTimer) {
+      clearTimeout(this._settingsSaveTimer);
+      this._settingsSaveTimer = null;
+      this.saveEtablissementSettings(true);
+    }
+
     this.currentView = viewName;
 
     // Update active nav item
@@ -14793,13 +14800,13 @@ class EdumindApp {
 
     // 1. Établissement
     const schoolNameInput = document.getElementById('settingSchoolName');
-    if (schoolNameInput) schoolNameInput.value = this.settings.school_name || 'Schoolaris';
+    if (schoolNameInput) schoolNameInput.value = this.settings.school_name || 'EDUMIND Academy';
     const schoolAddressInput = document.getElementById('settingSchoolAddress');
     if (schoolAddressInput) schoolAddressInput.value = this.settings.school_address || '';
     const schoolPhoneInput = document.getElementById('settingSchoolPhone');
-    if (schoolPhoneInput) schoolPhoneInput.value = this.settings.school_phone || '0550 000 000';
+    if (schoolPhoneInput) schoolPhoneInput.value = this.settings.school_phone || '';
     const schoolEmailInput = document.getElementById('settingSchoolEmail');
-    if (schoolEmailInput) schoolEmailInput.value = this.settings.school_email || 'contact@ecole.dz';
+    if (schoolEmailInput) schoolEmailInput.value = this.settings.school_email || '';
     const currencyInput = document.getElementById('settingCurrency');
     if (currencyInput) currencyInput.value = this.settings.currency || 'DA';
     const activeYearInput = document.getElementById('settingActiveYear');
@@ -14844,6 +14851,88 @@ class EdumindApp {
 
     // 5. Backups
     await this.loadBackupsList();
+
+    // 6. Auto-save listeners so settings are never lost if user exits without clicking Enregistrer
+    this.bindSettingsAutoSave();
+  }
+
+  bindSettingsAutoSave() {
+    if (this._settingsAutoSaveBound) return;
+    this._settingsAutoSaveBound = true;
+
+    const scheduleEtabSave = () => {
+      if (this._settingsSaveTimer) clearTimeout(this._settingsSaveTimer);
+      this._settingsSaveTimer = setTimeout(() => {
+        this._settingsSaveTimer = null;
+        this.saveEtablissementSettings(true);
+      }, 600);
+    };
+
+    const etabIds = [
+      'settingSchoolName',
+      'settingSchoolAddress',
+      'settingSchoolPhone',
+      'settingSchoolEmail',
+      'settingCurrency',
+      'settingActiveYear'
+    ];
+    etabIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', scheduleEtabSave);
+      el.addEventListener('change', () => {
+        if (this._settingsSaveTimer) {
+          clearTimeout(this._settingsSaveTimer);
+          this._settingsSaveTimer = null;
+        }
+        this.saveEtablissementSettings(true);
+      });
+    });
+
+    ['settingBadgeWidth', 'settingBadgeHeight'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', () => this.saveBadgeSettings(true));
+    });
+
+    [
+      'settingProrataMensuel',
+      'settingProrataHebdo',
+      'settingBillingGenDay',
+      'settingBillingDueDay',
+      'settingAlertStartup',
+      'settingAutoSilentGen'
+    ].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', () => this.saveBillingSettings(true));
+    });
+
+    window.addEventListener('beforeunload', () => {
+      if (this._settingsSaveTimer) {
+        clearTimeout(this._settingsSaveTimer);
+        this._settingsSaveTimer = null;
+        const payload = this._getEtablissementPayload();
+        try {
+          fetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            keepalive: true
+          });
+        } catch (e) {}
+      }
+    });
+  }
+
+  _getEtablissementPayload() {
+    return {
+      school_name: document.getElementById('settingSchoolName')?.value?.trim() || '',
+      school_address: document.getElementById('settingSchoolAddress')?.value?.trim() || '',
+      school_phone: document.getElementById('settingSchoolPhone')?.value?.trim() || '',
+      school_email: document.getElementById('settingSchoolEmail')?.value?.trim() || '',
+      currency: document.getElementById('settingCurrency')?.value?.trim() || 'DA',
+      active_year: document.getElementById('settingActiveYear')?.value?.trim() || '2025-2026',
+      school_logo: this.schoolLogoBase64 || ''
+    };
   }
 
   handleSchoolLogoUpload(e) {
@@ -14876,37 +14965,44 @@ class EdumindApp {
     if (fileNameSpan) fileNameSpan.textContent = 'Aucun fichier sélectionné';
   }
 
-  async saveEtablissementSettings() {
-    const payload = {
-      school_name: document.getElementById('settingSchoolName')?.value || '',
-      school_address: document.getElementById('settingSchoolAddress')?.value || '',
-      school_phone: document.getElementById('settingSchoolPhone')?.value || '',
-      school_email: document.getElementById('settingSchoolEmail')?.value || '',
-      currency: document.getElementById('settingCurrency')?.value || 'DA',
-      active_year: document.getElementById('settingActiveYear')?.value || '2025-2026',
-      school_logo: this.schoolLogoBase64 || ''
-    };
+  async saveEtablissementSettings(silent = false) {
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
+    const payload = this._getEtablissementPayload();
 
     try {
       const res = await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        keepalive: true
       });
       const data = await res.json();
       if (data.success) {
-        alert('Informations de l’établissement enregistrées avec succès !');
-        await this.loadSettings();
-      } else {
-        alert(data.error || 'Erreur lors de l’enregistrement');
+        this.settings = { ...(this.settings || {}), ...payload };
+        const cardSchoolName = document.getElementById('cardSchoolName');
+        if (cardSchoolName && payload.school_name) {
+          cardSchoolName.textContent = payload.school_name;
+        }
+        const badgeYear = document.getElementById('badgeSchoolYear');
+        if (badgeYear && payload.active_year) {
+          badgeYear.innerHTML = `<i class="fa-regular fa-calendar"></i><span>Année ${this.escapeHtml(payload.active_year)}</span>`;
+        }
+        if (!silent) {
+          this.showToast(isAr ? 'تم حفظ معلومات المؤسسة بنجاح ✓' : 'Informations de l’établissement enregistrées avec succès ✓', 'success');
+        }
+      } else if (!silent) {
+        this.showToast(data.error || (isAr ? 'خطأ أثناء الحفظ' : 'Erreur lors de l’enregistrement'), 'error');
       }
     } catch (err) {
       console.error(err);
-      alert('Erreur de connexion');
+      if (!silent) {
+        this.showToast(isAr ? 'خطأ في الاتصال بالخادم' : 'Erreur de connexion', 'error');
+      }
     }
   }
 
-  async saveBadgeSettings() {
+  async saveBadgeSettings(silent = false) {
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
     const payload = {
       badge_width: document.getElementById('settingBadgeWidth')?.value || '85.6',
       badge_height: document.getElementById('settingBadgeHeight')?.value || '53.98'
@@ -14916,22 +15012,28 @@ class EdumindApp {
       const res = await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        keepalive: true
       });
       const data = await res.json();
       if (data.success) {
-        alert('Dimensions des badges enregistrées avec succès !');
-        await this.loadSettings();
-      } else {
-        alert(data.error || 'Erreur lors de l’enregistrement');
+        this.settings = { ...(this.settings || {}), ...payload };
+        if (!silent) {
+          this.showToast(isAr ? 'تم حفظ أبعاد البطاقات بنجاح ✓' : 'Dimensions des badges enregistrées avec succès ✓', 'success');
+        }
+      } else if (!silent) {
+        this.showToast(data.error || (isAr ? 'خطأ أثناء الحفظ' : 'Erreur lors de l’enregistrement'), 'error');
       }
     } catch (err) {
       console.error(err);
-      alert('Erreur de connexion');
+      if (!silent) {
+        this.showToast(isAr ? 'خطأ في الاتصال بالخادم' : 'Erreur de connexion', 'error');
+      }
     }
   }
 
-  async saveBillingSettings() {
+  async saveBillingSettings(silent = false) {
+    const isAr = (this.lang || localStorage.getItem('edumind_lang') || 'ar') === 'ar';
     const payload = {
       prorata_mensuel: document.getElementById('settingProrataMensuel')?.checked ? '1' : '0',
       prorata_hebdo: document.getElementById('settingProrataHebdo')?.checked ? '1' : '0',
@@ -14945,18 +15047,23 @@ class EdumindApp {
       const res = await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        keepalive: true
       });
       const data = await res.json();
       if (data.success) {
-        alert('Paramètres de facturation enregistrés avec succès !');
-        await this.loadSettings();
-      } else {
-        alert(data.error || 'Erreur lors de l’enregistrement');
+        this.settings = { ...(this.settings || {}), ...payload };
+        if (!silent) {
+          this.showToast(isAr ? 'تم حفظ إعدادات الفوترة بنجاح ✓' : 'Paramètres de facturation enregistrés avec succès ✓', 'success');
+        }
+      } else if (!silent) {
+        this.showToast(data.error || (isAr ? 'خطأ أثناء الحفظ' : 'Erreur lors de l’enregistrement'), 'error');
       }
     } catch (err) {
       console.error(err);
-      alert('Erreur de connexion');
+      if (!silent) {
+        this.showToast(isAr ? 'خطأ في الاتصال بالخادم' : 'Erreur de connexion', 'error');
+      }
     }
   }
 

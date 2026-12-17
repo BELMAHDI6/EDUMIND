@@ -141,7 +141,18 @@ async function ensureServerRunning() {
 function cleanupServer() {
   if (serverProcess) {
     logMsg('[EDUMIND Electron] Arrêt propre du serveur interne...');
-    const pid = serverProcess.pid;
+    const proc = serverProcess;
+    const pid = proc.pid;
+    serverProcess = null;
+
+    let exited = false;
+    let fallbackTimer = null;
+
+    proc.once('exit', () => {
+      exited = true;
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+    });
+
     // 1. Notify server gracefully to checkpoint and close SQLite cleanly
     try {
       const req = http.request({
@@ -149,14 +160,15 @@ function cleanupServer() {
         port: activePort,
         path: '/api/internal/shutdown',
         method: 'POST',
-        timeout: 600
+        timeout: 1200
       });
       req.on('error', () => {});
       req.end();
     } catch (e) {}
 
-    // 2. Safety fallback kill after 400ms if process has not exited on its own
-    setTimeout(() => {
+    // 2. Safety fallback kill after 1500ms only if process has not exited on its own
+    fallbackTimer = setTimeout(() => {
+      if (exited) return;
       try {
         if (pid) {
           if (process.platform === 'win32') {
@@ -166,9 +178,7 @@ function cleanupServer() {
           }
         }
       } catch (e) {}
-    }, 400);
-
-    serverProcess = null;
+    }, 1500);
   }
 }
 

@@ -70,7 +70,7 @@ try {
   db.exec('PRAGMA cache_size = -64000;'); // 64MB in-memory cache
   db.exec('PRAGMA temp_store = MEMORY;');
   db.exec('PRAGMA mmap_size = 0;'); // Disable memory mapping on Windows to prevent corrupt/malformed handle collisions
-  db.exec('PRAGMA wal_autocheckpoint = 1000;');
+  db.exec('PRAGMA wal_autocheckpoint = 100;');
   db.exec('PRAGMA foreign_keys = ON;');
 
   // Self-healing integrity check on database startup
@@ -393,6 +393,17 @@ const DB = {
   // Clears the cache — call this after restoreDatabase
   clearCache: () => _stmtCache.clear(),
   raw: db,
+  checkpoint: () => {
+    try {
+      if (db) {
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+      }
+    } catch (e) {
+      try {
+        if (db) db.exec('PRAGMA wal_checkpoint(PASSIVE);');
+      } catch (e2) {}
+    }
+  },
   close: () => {
     try {
       if (db) {

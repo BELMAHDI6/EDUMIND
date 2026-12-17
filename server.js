@@ -4157,10 +4157,13 @@ app.get('/api/settings', (req, res) => {
 
 app.post('/api/settings', (req, res) => {
   try {
-    const entries = Object.entries(req.body);
-    for (const [key, value] of entries) {
-      DB.run("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", [key, String(value)]);
-    }
+    const entries = Object.entries(req.body || {});
+    DB.transaction(() => {
+      for (const [key, value] of entries) {
+        DB.run("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", [key, String(value ?? '')]);
+      }
+    });
+    if (typeof DB.checkpoint === 'function') DB.checkpoint();
     res.json({ success: true, message: 'Paramètres enregistrés' });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -4572,12 +4575,16 @@ function startServer(port = PORT) {
 function stopServer() {
   return new Promise((resolve) => {
     if (serverInstance) {
-      serverInstance.close(() => {
+      const srv = serverInstance;
+      serverInstance = null;
+      srv.close(() => {
         console.log('🛑 EDUMIND Server stopped');
-        serverInstance = null;
         try { DB.close(); } catch (e) {}
         resolve();
       });
+      if (typeof srv.closeAllConnections === 'function') {
+        srv.closeAllConnections();
+      }
     } else {
       try { DB.close(); } catch (e) {}
       resolve();
@@ -4917,8 +4924,11 @@ app.delete('/api/discipline-absences/:id', (req, res) => {
 
 // Internal shutdown endpoint for Electron Desktop
 app.post('/api/internal/shutdown', (req, res) => {
+  try {
+    if (typeof DB.checkpoint === 'function') DB.checkpoint();
+  } catch (e) {}
   res.json({ success: true, message: 'Server shutting down' });
-  setTimeout(() => gracefulShutdown('HTTP call'), 100);
+  setTimeout(() => gracefulShutdown('HTTP call'), 50);
 });
 
 if (require.main === module) {
