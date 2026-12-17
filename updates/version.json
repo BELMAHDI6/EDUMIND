@@ -1,7 +1,7 @@
 {
-  "version": "1.1.5",
-  "releaseDate": "2026-11-17",
-  "zipUrl": "https://raw.githubusercontent.com/BELMAHDI6/EDUMIND/main/updates/edumind_patch_v1.1.5.zip",
-  "notes": "Mise à jour v1.1.5 : Auto-réparation SQLite, correction du bouton inscrire & encaisser, et outil de réparation / تحديث v1.1.5: إصلاح ذاتي لقاعدة البيانات وتصحيح نافذة التسجيل والدفع",
-  "notes_ar": "Mise à jour v1.1.5 : Auto-réparation SQLite, correction du bouton inscrire & encaisser, et outil de réparation / تحديث v1.1.5: إصلاح ذاتي لقاعدة البيانات وتصحيح نافذة التسجيل والدفع"
+  "version": "1.1.6",
+  "releaseDate": "2026-12-17",
+  "zipUrl": "https://raw.githubusercontent.com/BELMAHDI6/EDUMIND/main/updates/edumind_patch_v1.1.6.zip",
+  "notes": "Mise a jour v1.1.6 : Centre WhatsApp Parents, sauvegarde automatique des parametres, et mode de remuneration dynamique des enseignants / تحديث v1.1.6: نظام مراسلة الأولياء عبر واتساب، الحفظ التلقائي للإعدادات، وتبسيط واجهة أجور الأساتذة",
+  "notes_ar": "Mise a jour v1.1.6 : Centre WhatsApp Parents, sauvegarde automatique des parametres, et mode de remuneration dynamique des enseignants / تحديث v1.1.6: نظام مراسلة الأولياء عبر واتساب، الحفظ التلقائي للإعدادات، وتبسيط واجهة أجور الأساتذة"
 }
